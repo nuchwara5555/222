@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แอปทอยลูกเต๋า</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* โซนแสดงผลลูกเต๋า */
+        .dice-container {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+            min-height: 120px;
+            align-items: center;
+        }
+
+        /* ดีไซน์หน้าลูกเต๋าแบบ 3D นิดๆ ล้อตามรูปตัวอย่าง */
+        .dice {
+            width: 100px;
+            height: 100px;
+            background-color: #faf9f6;
+            border-radius: 15px;
+            box-shadow: 
+                inset -5px -5px 10px rgba(0,0,0,0.1),
+                inset 5px 5px 10px rgba(255,255,255,0.8),
+                0 10px 20px rgba(0,0,0,0.05);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 10px;
+            box-sizing: border-box;
+            transition: transform 0.2s ease;
+        }
+
+        /* เอฟเฟกต์หมุนตอนกดทอย */
+        .shake {
+            animation: shakeAnim 0.3s ease-in-out;
+        }
+
+        @keyframes shakeAnim {
+            0% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-10px) rotate(-10deg); }
+            75% { transform: translateY(-10px) rotate(10deg); }
+            100% { transform: translateY(0) rotate(0deg); }
+        }
+
+        /* จุดบนหน้าลูกเต๋า */
+        .dot {
+            width: 18px;
+            height: 18px;
+            background-color: #000;
+            border-radius: 50%;
+            margin: auto;
+        }
+
+        /* ปุ่มทอยลูกเต๋า */
+        .roll-btn {
+            background-color: #17a2b8;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .roll-btn:hover {
+            background-color: #138496;
+        }
+
+        .roll-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* โซนเลือกจำนวนลูกเต๋า */
+        .control-panel {
+            margin-top: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 24px;
+        }
+
+        /* ไอคอนจำลองรูปลูกเต๋าจิ๋วข้างล่าง */
+        .dice-icon {
+            width: 30px;
+            height: 30px;
+            border: 2px solid #6c757d;
+            border-radius: 5px;
+            position: relative;
+            background: #fff;
+        }
+        .dice-icon::before, .dice-icon::after {
+            content: '';
+            position: absolute;
+            background: #6c757d;
+            border-radius: 50%;
+            width: 4px;
+            height: 4px;
+        }
+        .dice-icon::before { top: 6px; left: 6px; box-shadow: 14px 0 #6c757d, 0 14px #6c757d, 14px 14px #6c757d; }
+        .dice-icon::after { top: 13px; left: 13px; background: red; width: 5px; height: 5px; } /* จุดแดงตรงกลางล้อตามรูป */
+
+        select {
+            font-size: 20px;
+            padding: 5px 15px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dice-container" id="diceContainer"></div>
+
+    <button class="roll-btn" onclick="rollDice()">
+        ทอยลูกเต๋า ↻
+    </button>
+
+    <div class="control-panel">
+        <div class="dice-icon"></div>
+        <span>x</span>
+        <select id="diceCount" onchange="initDice()">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+        </select>
+    </div>
+
+    <script>
+        // ตำแหน่งของจุด (Dot) ในแต่ละหน้า (Grid 3x3 มีตำแหน่ง 1-9)
+        const diceLayouts = {
+            1: [5],
+            2: [1, 9],
+            3: [1, 5, 9],
+            4: [1, 3, 7, 9],
+            5: [1, 3, 5, 7, 9],
+            6: [1, 3, 4, 6, 7, 9]
+        };
+
+        // ฟังก์ชันสร้างจุดบนลูกเต๋าตามแต้มที่ได้
+        function createDiceHTML(value) {
+            const dice = document.createElement('div');
+            dice.className = 'dice';
+            
+            // สร้าง Grid 9 ช่องเพื่อวางจุดให้ตรงตามมาตรฐานลูกเต๋า
+            const dots = diceLayouts[value];
+            for (let i = 1; i <= 9; i++) {
+                const cell = document.createElement('div');
+                if (dots.includes(i)) {
+                    const dot = document.createElement('div');
+                    dot.className = 'dot';
+                    // ถ้าแต้ม 1 ให้จุดตรงกลางเป็นสีแดง (อิงตามสไตล์เต๋าเอเชียในไอคอน)
+                    if (value === 1 && i === 5) {
+                        dot.style.backgroundColor = 'red';
+                    }
+                    cell.appendChild(dot);
+                }
+                dice.appendChild(cell);
+            }
+            return dice;
+        }
+
+        // ฟังก์ชันเริ่มต้น/เปลี่ยนจำนวนลูกเต๋า
+        function initDice() {
+            const container = document.getElementById('diceContainer');
+            const count = parseInt(document.getElementById('diceCount').value);
+            container.innerHTML = '';
+            
+            // แสดงหน้าลูกเต๋าเริ่มต้น (ในที่นี้ให้เริ่มที่หน้า 5 และ 6 สลับกันแบบในรูปตัวอย่าง)
+            for (let i = 0; i < count; i++) {
+                const defaultVal = (i % 3 === 2) ? 5 : 6; 
+                container.appendChild(createDiceHTML(defaultVal));
+            }
+        }
+
+        // ฟังก์ชันสุ่มแต้มและใส่ Effect ตอนทอย
+        function rollDice() {
+            const container = document.getElementById('diceContainer');
+            const count = parseInt(document.getElementById('diceCount').value);
+            container.innerHTML = '';
+
+            for (let i = 0; i < count; i++) {
+                const randomValue = Math.floor(Math.random() * 6) + 1;
+                const diceElement = createDiceHTML(randomValue);
+                
+                // ใส่คลาสสำหรับเอฟเฟกต์สั่น/หมุน
+                diceElement.classList.add('shake');
+                container.appendChild(diceElement);
+            }
+        }
+
+        // เรียกใช้งานครั้งแรกเมื่อโหลดหน้าเว็บ
+        initDice();
+    </script>
+</body>
+</html>
